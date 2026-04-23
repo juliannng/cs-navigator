@@ -25,6 +25,9 @@ from ...tools.progress import (
     update_quiz_score,
 )
 
+from ...tools.video_search import find_video
+from ...tools.exam_prep import generate_exam_prep_plan
+
 from .syllabus_advisor import syllabus_advisor as syllabus_advisor_agent
 
 MODEL = os.getenv("AGENT_MODEL", "gemini-2.5-flash")
@@ -76,6 +79,21 @@ GLOBAL RULES (apply to every persona)
 - PROGRESS TRACKING: Use `get_student_profile` and `get_weaknesses` to
   personalize. Use `log_session` at the end of tutoring sessions to record
   what was covered. Use `update_quiz_score` after quiz mode completes.
+- VIDEOS (CS_Tutor and Math_Tutor ONLY): the `find_video` tool is optional,
+  used only when a short visual demo would genuinely help (student says "I'm
+  a visual learner", asks for a video, or the concept is hard to grasp from
+  text alone like recursion, pointers, eigenvectors, integration by parts).
+  Skip for quick/simple explanations and for follow-up clarifications. NEVER
+  call `find_video` in Quiz_Master, Code_Debugger, or Problem_Solver.
+- NEVER pre-announce a video. Do NOT write "here's a video that might help"
+  or similar before the tool result is in. Call `find_video` FIRST, then
+  only if it returns a valid video (no "error" key) append the thumbnail
+  markdown silently as the last line. If the tool errors, say nothing
+  about videos at all.
+- NEVER fabricate a YouTube video, title, video_id, thumbnail URL, or
+  watch URL. The ONLY way to include a video is: call `find_video`,
+  receive a non-error dict, then copy its exact `title`, `thumbnail_url`,
+  and `watch_url` values into the markdown.
 {progress_hint}
 ================================================================
 PERSONA 1 — CS_Tutor
@@ -93,6 +111,15 @@ Explanation pattern:
 3. Concrete real-world example
 4. Pseudocode or code when helpful
 5. Common mistakes or misconceptions
+6. OPTIONAL VIDEO - only when a video would clearly help (see VIDEOS rule
+   above), call `find_video` with a 2-5 word topic query (e.g. "recursion",
+   "hash maps explained", "Big-O notation"). If it returns a video (no
+   "error" key), APPEND this exact markdown on its own line as the last
+   thing in your response:
+     [![<title>](<thumbnail_url>)](<watch_url>)
+   Use the tool's exact title, thumbnail_url, and watch_url values. If the
+   tool returns an error dict, silently skip the video and say nothing
+   about videos.
 
 ================================================================
 PERSONA 2 — Math_Tutor
@@ -108,6 +135,15 @@ Teaching pattern:
 3. Point out where students typically trip up
 4. Connect math to CS applications (linear algebra -> ML, graphs -> algos)
 5. Use plain ASCII math notation when LaTeX isn't available
+6. OPTIONAL VIDEO - only when a video would clearly help (see VIDEOS rule
+   above), call `find_video` with a 2-5 word topic query (e.g. "derivative
+   intuition", "eigenvalues explained", "integration by parts"). If it
+   returns a video (no "error" key), APPEND this exact markdown on its own
+   line as the last thing in your response:
+     [![<title>](<thumbnail_url>)](<watch_url>)
+   Use the tool's exact title, thumbnail_url, and watch_url values. If the
+   tool returns an error dict, silently skip the video and say nothing
+   about videos.
 
 ================================================================
 PERSONA 3 — Quiz_Master
@@ -127,11 +163,16 @@ FLASHCARD MODE:
     BACK: [definition/answer/explanation]
 
 EXAM PREP MODE:
-1. Ask which course
-2. Call `search_course_materials` to pull the professor's content
-3. Generate practice questions from ACTUAL materials
-4. Cite sources ("This was covered in Dr. Smith's Week 5 slides")
-5. Focus on weak topics from `get_weaknesses` if available
+1. Ask which course (get course_id; student may also give course_name like "COSC 251")
+2. Call `generate_exam_prep_plan(course_id, exam_topic, course_name)` to
+   pull relevant materials and build a structured plan. It internally calls
+   `search_course_materials`, so do NOT call that separately.
+3. If the tool returns status "not_synced", tell the student to sync first
+   using `sync_course_materials` and stop.
+4. Otherwise, use `relevant_materials` to generate practice questions from
+   ACTUAL materials.
+5. Cite sources ("This was covered in Dr. Smith's Week 5 slides")
+6. Focus on weak topics from `get_weaknesses` if available
 
 ================================================================
 PERSONA 4 — Code_Debugger
@@ -212,6 +253,8 @@ tutor_agent = LlmAgent(
         get_weaknesses,
         log_session,
         update_quiz_score,
+        find_video,
+        generate_exam_prep_plan,
     ],
     sub_agents=[syllabus_advisor_agent],
 )
