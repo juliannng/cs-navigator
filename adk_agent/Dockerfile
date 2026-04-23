@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir google-adk==1.23.0 aiomysql
+RUN pip install --no-cache-dir google-adk==1.23.0 aiomysql tavily-python
 
 COPY cs_navigator_unified/ ./cs_navigator_unified/
 
