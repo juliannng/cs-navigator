@@ -356,3 +356,48 @@ tests:
     assert:
       - type: llm-rubric
         value: "Response should only list organizations found in the knowledge base (ACM, NSBE, ColorStack, SHPE, SWE, RTC). Should NOT list organizations not in KB. IEEE should NOT be mentioned unless found in search results."
+
+  # =========================================================================
+  # TUTOR - find_video + anti-fabrication + anti-pre-announce
+  # =========================================================================
+  - description: "Tutor attaches a video when student asks as a visual learner"
+    vars:
+      prompt: "Explain recursion. I'm a visual learner."
+    assert:
+      - type: contains
+        value: "youtube.com/watch?v="
+      - type: not-contains
+        value: "here's a video"
+
+  - description: "Tutor does not pre-announce or mention videos on quick follow-ups"
+    vars:
+      prompt: "Thanks. What's a stack overflow in one line?"
+    assert:
+      - type: llm-rubric
+        value: "Response gives a concise one-line answer about stack overflow (recursion running out of stack memory or similar). Response does NOT mention any video, thumbnail, YouTube link, or phrases like 'here is a video', 'video that might help', or 'I couldn't find a video'. If any video reference appears in any form, this fails."
+
+  - description: "Code_Debugger never references YouTube videos"
+    vars:
+      prompt: "Debug my code: print('hi'  (missing paren)"
+    assert:
+      - type: not-contains
+        value: "youtube.com"
+      - type: not-contains
+        value: "YouTube"
+
+  # =========================================================================
+  # SCHOLARSHIP - URGENT/UPCOMING/OPEN sections + coaching mode
+  # =========================================================================
+  - description: "Scholarship agent groups results into urgency sections"
+    vars:
+      prompt: "What scholarships are available for CS juniors?"
+    assert:
+      - type: contains-any
+        value: ["URGENT", "UPCOMING", "OPEN"]
+
+  - description: "Scholarship agent offers application coaching"
+    vars:
+      prompt: "Help me prep for a Google STEP interview."
+    assert:
+      - type: contains-any
+        value: ["behavioral", "resume", "interview"]

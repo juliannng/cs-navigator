@@ -156,7 +156,8 @@ deploy_adk() {
         --concurrency 80 \
         --no-allow-unauthenticated \
         --service-account "csnavigator-backend@${PROJECT_ID}.iam.gserviceaccount.com" \
-        --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID}"
+        --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID}" \
+        --set-secrets "TAVILY_API_KEY=TAVILY_API_KEY:latest"
 
     ADK_URL=$(gcloud run services describe ${ADK_SERVICE} \
         --region=${REGION} \
